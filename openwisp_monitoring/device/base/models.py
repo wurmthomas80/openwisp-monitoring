@@ -1,7 +1,9 @@
 import json
 import random
+import socket
 from collections import OrderedDict
 from datetime import datetime
+from ipaddress import ip_address
 
 import swapper
 from cache_memoize import cache_memoize
@@ -281,12 +283,77 @@ class AbstractDeviceData(object):
     def json(self, *args, **kwargs):
         return json.dumps(self.data, *args, **kwargs)
 
+    def _get_dhcp_lease_map(self):
+        """Return current IPv4 DHCP leases indexed by client MAC address."""
+        DeviceData = load_model("device_monitoring", "DeviceData")
+        lease_map = {}
+        current_timestamp = now().timestamp()
+
+        for device in DeviceData.objects.filter(
+            organization_id=self.organization_id
+        ).only("id"):
+            # Reuse the data already being processed for this device.
+            if device.pk == self.pk:
+                data = self.data
+            else:
+                data = device.data
+
+            if not data:
+                continue
+
+            for lease in data.get("dhcp_leases", []):
+                mac_address = lease.get("mac")
+                address = lease.get("ip")
+
+                if not mac_address or not address:
+                    continue
+
+                try:
+                    parsed_address = ip_address(address)
+                except ValueError:
+                    continue
+
+                # WifiSession currently stores IPv4 only.
+                if parsed_address.version != 4:
+                    continue
+
+                # Ignore expired leases. Expiry 0 is treated as non-expiring.
+                expiry = lease.get("expiry")
+                if expiry and expiry < current_timestamp:
+                    continue
+
+                hostname = lease.get("client_name")
+                if hostname == "*":
+                    hostname = None
+
+                lease_map[mac_address.lower()] = {
+                    "ipv4_address": str(parsed_address),
+                    "hostname": hostname,
+                }
+
+        return lease_map
+
+    @staticmethod
+    def _reverse_dns_hostname(address):
+        """Resolve hostname for an IPv4 address when DHCP supplied none."""
+        if not address:
+            return None
+
+        try:
+            hostname = socket.gethostbyaddr(address)[0]
+        except (socket.herror, socket.gaierror, OSError):
+            return None
+
+        hostname = hostname.rstrip(".")
+        return hostname or None
+
     def save_wifi_clients_and_sessions(self):
         _WIFICLIENT_FIELDS = ["vendor", "ht", "vht", "he", "wmm", "wds", "wps"]
         WifiClient = load_model("device_monitoring", "WifiClient")
         WifiSession = load_model("device_monitoring", "WifiSession")
 
         active_sessions = []
+        dhcp_lease_map = self._get_dhcp_lease_map()
         interfaces = self.data.get("interfaces", [])
         for interface in interfaces:
             if interface.get("type") != "wireless":
@@ -310,13 +377,40 @@ class AbstractDeviceData(object):
                     client_obj.save(update_fields=update_fields)
 
                 # Save WifiSession
-                session_obj, _ = WifiSession.objects.get_or_create(
+                client_mac = client.get("mac", "").lower()
+                network_info = dhcp_lease_map.get(client_mac, {}).copy()
+
+                if (
+                    network_info.get("ipv4_address")
+                    and not network_info.get("hostname")
+                ):
+                    network_info["hostname"] = self._reverse_dns_hostname(
+                        network_info["ipv4_address"]
+                    )
+
+                session_obj, created = WifiSession.objects.get_or_create(
                     device_id=self.id,
                     interface_name=interface_name,
                     ssid=ssid,
                     wifi_client=client_obj,
                     stop_time=None,
+                    defaults=network_info,
                 )
+
+                # Keep the active session updated, but never erase a previously
+                # known value merely because a lease is temporarily unavailable.
+                if not created:
+                    session_update_fields = []
+                    for field in ("ipv4_address", "hostname"):
+                        value = network_info.get(field)
+                        if value and getattr(session_obj, field) != value:
+                            setattr(session_obj, field, value)
+                            session_update_fields.append(field)
+
+                    if session_update_fields:
+                        session_obj.full_clean()
+                        session_obj.save(update_fields=session_update_fields)
+
                 active_sessions.append(session_obj.pk)
 
         # Close open WifiSession
