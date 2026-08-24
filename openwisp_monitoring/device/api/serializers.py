@@ -149,6 +149,8 @@ class WifiSessionSerializer(serializers.ModelSerializer):
             "device",
             "ssid",
             "interface_name",
+            "ipv4_address",
+            "hostname",
             "client",
             "start_time",
             "stop_time",

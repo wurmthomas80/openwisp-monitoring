@@ -454,6 +454,8 @@ class WiFiSessionInline(WifiSessionAdminHelperMixin, admin.TabularInline):
     fk_name = "device"
     fields = [
         "get_mac_address",
+        "ipv4_address",
+        "hostname",
         "vendor",
         "ssid",
         "interface_name",
@@ -508,6 +510,8 @@ class WifiSessionAdmin(
     model = WifiSession
     list_display = [
         "mac_address",
+        "ipv4_address",
+        "hostname",
         "vendor",
         "related_organization",
         "related_device",
@@ -521,6 +525,8 @@ class WifiSessionAdmin(
     fields = [
         "related_organization",
         "mac_address",
+        "ipv4_address",
+        "hostname",
         "vendor",
         "related_device",
         "ssid",

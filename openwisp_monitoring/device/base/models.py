@@ -562,6 +562,18 @@ class AbstractWifiSession(TimeStampedEditableModel):
     interface_name = models.CharField(
         max_length=15,
     )
+    ipv4_address = models.GenericIPAddressField(
+        protocol="IPv4",
+        blank=True,
+        null=True,
+        verbose_name=_("IPv4 address"),
+    )
+    hostname = models.CharField(
+        max_length=253,
+        blank=True,
+        null=True,
+        verbose_name=_("hostname"),
+    )
     start_time = models.DateTimeField(
         verbose_name=_("start time"),
         db_index=True,
