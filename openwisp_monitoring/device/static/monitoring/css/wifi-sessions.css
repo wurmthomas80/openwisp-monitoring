@@ -1,9 +1,131 @@
+/* WiFi sessions - compact diagnostic view */
+
 td.original p {
   display: none;
 }
+
 #wifisession_set-group {
-  margin-bottom: 0px;
+  margin-bottom: 0;
 }
+
 #wifisession_set-group th {
   border-top: 0 none;
+}
+
+/* Keep rows readable without wasting vertical space */
+#wifisession_set-group td,
+#wifisession_set-group th {
+  vertical-align: middle;
+}
+
+#wifisession_set-group td {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+/* Hostname + IPv4 */
+.wifi-client-summary {
+  min-width: 120px;
+  line-height: 1.25;
+}
+
+.wifi-client-summary strong {
+  display: block;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.wifi-client-summary span {
+  display: block;
+  margin-top: 2px;
+  opacity: 0.68;
+  font-family: monospace;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+/* Channel: deliberately small */
+.wifi-channel-badge {
+  display: inline-block;
+  min-width: 28px;
+  padding: 3px 6px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 4px;
+  text-align: center;
+  font-family: monospace;
+  font-weight: 600;
+  background: rgba(0, 0, 0, 0.035);
+}
+
+/* RSSI */
+.wifi-signal {
+  min-width: 125px;
+  line-height: 1.2;
+}
+
+.wifi-signal-current {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.wifi-signal-current strong {
+  font-family: monospace;
+  font-size: 13px;
+}
+
+.wifi-signal-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.wifi-signal-label {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  opacity: 0.72;
+}
+
+.wifi-signal-range {
+  margin-top: 3px;
+  margin-left: 14px;
+  font-family: monospace;
+  font-size: 10px;
+  opacity: 0.62;
+  white-space: nowrap;
+}
+
+/* Signal quality */
+.wifi-signal--excellent {
+  color: #16834a;
+}
+
+.wifi-signal--good {
+  color: #4f7c28;
+}
+
+.wifi-signal--fair {
+  color: #aa7411;
+}
+
+.wifi-signal--weak {
+  color: #b33a32;
+}
+
+/* MAC, IP and interface data are easier to scan in monospace */
+.field-mac_address,
+.field-get_mac_address,
+.field-interface_name {
+  font-family: monospace;
+  white-space: nowrap;
+}
+
+/* Don't let the diagnostic columns become unnecessarily huge */
+.field-channel_badge,
+.field-signal_quality {
+  white-space: nowrap;
 }

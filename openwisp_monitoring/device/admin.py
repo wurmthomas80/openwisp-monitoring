@@ -448,24 +448,91 @@ class WifiSessionAdminHelperMixin:
 
     related_organization.short_description = _("organization")
 
+    def client_summary(self, obj):
+        hostname = obj.hostname or "—"
+        address = obj.ipv4_address or "—"
+        return format_html(
+            '<div class="wifi-client-summary">'
+            '<strong>{}</strong>'
+            '<span>{}</span>'
+            '</div>',
+            hostname,
+            address,
+        )
+
+    client_summary.short_description = _("client")
+    client_summary.admin_order_field = "hostname"
+
+    def channel_badge(self, obj):
+        if obj.channel is None:
+            return "—"
+        return format_html(
+            '<span class="wifi-channel-badge">{}</span>',
+            obj.channel,
+        )
+
+    channel_badge.short_description = _("Ch")
+    channel_badge.admin_order_field = "channel"
+
+    def signal_quality(self, obj):
+        signal = obj.signal
+        if signal is None:
+            return "—"
+
+        if signal >= -55:
+            quality = "excellent"
+            label = "excellent"
+        elif signal >= -67:
+            quality = "good"
+            label = "good"
+        elif signal >= -75:
+            quality = "fair"
+            label = "fair"
+        else:
+            quality = "weak"
+            label = "weak"
+
+        signal_min = (
+            f"{obj.signal_min} dBm"
+            if obj.signal_min is not None
+            else "—"
+        )
+        signal_max = (
+            f"{obj.signal_max} dBm"
+            if obj.signal_max is not None
+            else "—"
+        )
+
+        return format_html(
+            '<div class="wifi-signal wifi-signal--{}">'
+            '<div class="wifi-signal-current">'
+            '<span class="wifi-signal-dot"></span>'
+            '<strong>{} dBm</strong>'
+            '<span class="wifi-signal-label">{}</span>'
+            '</div>'
+            '<div class="wifi-signal-range">{} … {}</div>'
+            '</div>',
+            quality,
+            signal,
+            label,
+            signal_min,
+            signal_max,
+        )
+
+    signal_quality.short_description = _("signal")
+    signal_quality.admin_order_field = "signal"
+
 
 class WiFiSessionInline(WifiSessionAdminHelperMixin, admin.TabularInline):
     model = WifiSession
     fk_name = "device"
     fields = [
         "get_mac_address",
-        "ipv4_address",
-        "hostname",
-        "channel",
-        "signal",
-        "signal_min",
-        "signal_max",
-        "vendor",
+        "client_summary",
         "ssid",
         "interface_name",
-        "he",
-        "vht",
-        "ht",
+        "channel_badge",
+        "signal_quality",
         "start_time",
         "get_stop_time",
     ]
@@ -512,21 +579,18 @@ class WifiSessionAdmin(
 ):
     multitenant_parent = "device"
     model = WifiSession
+
+    class Media:
+        css = {"all": ("monitoring/css/wifi-sessions.css",)}
+
     list_display = [
         "mac_address",
-        "ipv4_address",
-        "hostname",
-        "channel",
-        "signal",
-        "signal_min",
-        "signal_max",
-        "vendor",
-        "related_organization",
+        "client_summary",
         "related_device",
         "ssid",
-        "he",
-        "vht",
-        "ht",
+        "interface_name",
+        "channel_badge",
+        "signal_quality",
         "start_time",
         "get_stop_time",
     ]
@@ -553,7 +617,14 @@ class WifiSessionAdmin(
         "get_stop_time",
         "modified",
     ]
-    search_fields = ["wifi_client__mac_address", "device__name", "device__mac_address"]
+    search_fields = [
+        "wifi_client__mac_address",
+        "hostname",
+        "ipv4_address",
+        "ssid",
+        "device__name",
+        "device__mac_address",
+    ]
     list_filter = [
         DeviceOrganizationFilter,
         DeviceFilter,
