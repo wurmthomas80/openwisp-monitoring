@@ -380,6 +380,17 @@ class AbstractDeviceData(object):
                 client_mac = client.get("mac", "").lower()
                 network_info = dhcp_lease_map.get(client_mac, {}).copy()
 
+                channel = wireless.get("channel")
+                signal = client.get("signal")
+
+                if channel is not None:
+                    network_info["channel"] = channel
+
+                if signal is not None:
+                    network_info["signal"] = signal
+                    network_info["signal_min"] = signal
+                    network_info["signal_max"] = signal
+
                 if (
                     network_info.get("ipv4_address")
                     and not network_info.get("hostname")
@@ -401,11 +412,30 @@ class AbstractDeviceData(object):
                 # known value merely because a lease is temporarily unavailable.
                 if not created:
                     session_update_fields = []
-                    for field in ("ipv4_address", "hostname"):
+                    for field in ("ipv4_address", "hostname", "channel"):
                         value = network_info.get(field)
-                        if value and getattr(session_obj, field) != value:
+                        if value is not None and getattr(session_obj, field) != value:
                             setattr(session_obj, field, value)
                             session_update_fields.append(field)
+
+                    if signal is not None:
+                        if session_obj.signal != signal:
+                            session_obj.signal = signal
+                            session_update_fields.append("signal")
+
+                        if (
+                            session_obj.signal_min is None
+                            or signal < session_obj.signal_min
+                        ):
+                            session_obj.signal_min = signal
+                            session_update_fields.append("signal_min")
+
+                        if (
+                            session_obj.signal_max is None
+                            or signal > session_obj.signal_max
+                        ):
+                            session_obj.signal_max = signal
+                            session_update_fields.append("signal_max")
 
                     if session_update_fields:
                         session_obj.full_clean()
@@ -667,6 +697,26 @@ class AbstractWifiSession(TimeStampedEditableModel):
         blank=True,
         null=True,
         verbose_name=_("hostname"),
+    )
+    channel = models.PositiveSmallIntegerField(
+        blank=True,
+        null=True,
+        verbose_name=_("channel"),
+    )
+    signal = models.SmallIntegerField(
+        blank=True,
+        null=True,
+        verbose_name=_("signal"),
+    )
+    signal_min = models.SmallIntegerField(
+        blank=True,
+        null=True,
+        verbose_name=_("minimum signal"),
+    )
+    signal_max = models.SmallIntegerField(
+        blank=True,
+        null=True,
+        verbose_name=_("maximum signal"),
     )
     start_time = models.DateTimeField(
         verbose_name=_("start time"),
